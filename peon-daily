@@ -1,0 +1,122 @@
+#!/bin/bash
+set -euo pipefail
+
+label="com.diwu.peon-daily"
+invoked_path="${BASH_SOURCE[0]}"
+if [[ "$invoked_path" != /* ]]; then
+    invoked_path="$(cd "$(dirname "$invoked_path")" && pwd)/$(basename "$invoked_path")"
+fi
+
+source_path="$invoked_path"
+while [[ -L "$source_path" ]]; do
+    source_dir="$(cd -P "$(dirname "$source_path")" && pwd)"
+    link_target="$(readlink "$source_path")"
+    if [[ "$link_target" == /* ]]; then
+        source_path="$link_target"
+    else
+        source_path="$source_dir/$link_target"
+    fi
+done
+repo_root="$(cd -P "$(dirname "$source_path")" && pwd)"
+
+usage() {
+    cat <<'EOF'
+Usage: peon-daily <command>
+
+Commands:
+  run        Generate today's report
+  status     Show service status and newest report date
+  logs       Show the last 50 log lines
+  uninstall Remove the command and LaunchAgent
+
+Options:
+  -h, --help Show this help
+EOF
+}
+
+uninstall() {
+    local bin_link="$invoked_path"
+    local plist_path="$HOME/Library/LaunchAgents/$label.plist"
+    local remove_bin=false
+    local remove_plist=false
+    local target
+    local target_dir
+
+    if [[ ! -L "$bin_link" ]]; then
+        bin_link="$HOME/.local/bin/peon-daily"
+    fi
+
+    if [[ -L "$bin_link" ]]; then
+        target="$(readlink "$bin_link")"
+        if [[ "$target" != /* ]]; then
+            target="$(dirname "$bin_link")/$target"
+        fi
+        target_dir="$(cd -P "$(dirname "$target")" && pwd)"
+        target="$target_dir/$(basename "$target")"
+        if [[ "$target" == "$repo_root/"* ]]; then
+            remove_bin=true
+        else
+            printf 'ERROR: refusing to remove stray symlink: %s\n' "$bin_link" >&2
+            return 1
+        fi
+    elif [[ -e "$bin_link" ]]; then
+        printf 'ERROR: refusing to remove stray file: %s\n' "$bin_link" >&2
+        return 1
+    fi
+
+    if [[ -e "$plist_path" ]]; then
+        if grep -Fq "$repo_root" "$plist_path"; then
+            remove_plist=true
+        else
+            printf 'ERROR: refusing to remove LaunchAgent for another checkout: %s\n' "$plist_path" >&2
+            return 1
+        fi
+    fi
+
+    if [[ "$remove_bin" == true ]]; then
+        rm "$bin_link"
+        printf 'Removed command: %s\n' "$bin_link"
+    fi
+    if [[ "$remove_plist" == true ]]; then
+        launchctl bootout "gui/$UID/$label" >/dev/null 2>&1 || true
+        rm "$plist_path"
+        printf 'Removed service: %s\n' "$label"
+    fi
+    if [[ "$remove_bin" == false && "$remove_plist" == false ]]; then
+        printf 'Already uninstalled.\n'
+    fi
+    printf 'Kept: repo at %s, reports/, and logs/.\n' "$repo_root"
+}
+
+case "${1:-}" in
+    run)
+        exec "$repo_root/run-daily.sh"
+        ;;
+    status)
+        if launchctl print "gui/$UID/$label" >/dev/null 2>&1; then
+            printf 'Service: loaded\n'
+        else
+            printf 'Service: not loaded\n'
+        fi
+        newest_report="$(find "$repo_root/reports" -maxdepth 1 -type f -name '????-??-??.md' -print | sort | tail -n 1)"
+        if [[ -n "$newest_report" ]]; then
+            printf 'Newest report: %s\n' "$(basename "$newest_report" .md)"
+        else
+            printf 'Newest report: none\n'
+        fi
+        ;;
+    logs)
+        tail -50 "$repo_root/logs/run.log"
+        ;;
+    uninstall)
+        uninstall
+        ;;
+    "" | -h | --help)
+        usage
+        ;;
+    *)
+        printf 'ERROR: unknown command: %s\n' "$1" >&2
+        usage >&2
+        exit 2
+        ;;
+esac
