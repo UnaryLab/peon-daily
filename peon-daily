@@ -2,6 +2,8 @@
 set -euo pipefail
 
 label="com.diwu.peon-daily"
+unit="peon-daily"
+os_name="$(uname -s)"
 invoked_path="${BASH_SOURCE[0]}"
 if [[ "$invoked_path" != /* ]]; then
     invoked_path="$(cd "$(dirname "$invoked_path")" && pwd)/$(basename "$invoked_path")"
@@ -27,7 +29,7 @@ Commands:
   run        Generate today's report
   status     Show service status and newest report date
   logs       Show the last 50 log lines
-  uninstall Remove the command and LaunchAgent
+  uninstall  Remove the command and the daily service
 
 Options:
   -h, --help Show this help
@@ -37,8 +39,11 @@ EOF
 uninstall() {
     local bin_link="$invoked_path"
     local plist_path="$HOME/Library/LaunchAgents/$label.plist"
+    local unit_dir="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
+    local service_path="$unit_dir/$unit.service"
+    local timer_path="$unit_dir/$unit.timer"
     local remove_bin=false
-    local remove_plist=false
+    local remove_service=false
     local target
     local target_dir
 
@@ -64,11 +69,20 @@ uninstall() {
         return 1
     fi
 
-    if [[ -e "$plist_path" ]]; then
-        if grep -Fq "$repo_root" "$plist_path"; then
-            remove_plist=true
+    if [[ "$os_name" == "Darwin" ]]; then
+        if [[ -e "$plist_path" || -L "$plist_path" ]]; then
+            if grep -Fqx "        <string>$repo_root/run-daily.sh</string>" "$plist_path"; then
+                remove_service=true
+            else
+                printf 'ERROR: refusing to remove service for another checkout: %s\n' "$plist_path" >&2
+                return 1
+            fi
+        fi
+    elif [[ -e "$service_path" || -L "$service_path" ]]; then
+        if grep -Fqx "ExecStart=$repo_root/run-daily.sh" "$service_path"; then
+            remove_service=true
         else
-            printf 'ERROR: refusing to remove LaunchAgent for another checkout: %s\n' "$plist_path" >&2
+            printf 'ERROR: refusing to remove service for another checkout: %s\n' "$service_path" >&2
             return 1
         fi
     fi
@@ -77,12 +91,19 @@ uninstall() {
         rm "$bin_link"
         printf 'Removed command: %s\n' "$bin_link"
     fi
-    if [[ "$remove_plist" == true ]]; then
-        launchctl bootout "gui/$UID/$label" >/dev/null 2>&1 || true
-        rm "$plist_path"
-        printf 'Removed service: %s\n' "$label"
+    if [[ "$remove_service" == true ]]; then
+        if [[ "$os_name" == "Darwin" ]]; then
+            launchctl bootout "gui/$UID/$label" >/dev/null 2>&1 || true
+            rm "$plist_path"
+            printf 'Removed service: %s\n' "$label"
+        else
+            systemctl --user disable --now "$unit.timer" >/dev/null 2>&1 || true
+            rm -f "$service_path" "$timer_path"
+            systemctl --user daemon-reload || true
+            printf 'Removed service: %s.timer\n' "$unit"
+        fi
     fi
-    if [[ "$remove_bin" == false && "$remove_plist" == false ]]; then
+    if [[ "$remove_bin" == false && "$remove_service" == false ]]; then
         printf 'Already uninstalled.\n'
     fi
     printf 'Kept: repo at %s, reports/, and logs/.\n' "$repo_root"
@@ -93,7 +114,12 @@ case "${1:-}" in
         exec "$repo_root/run-daily.sh"
         ;;
     status)
-        if launchctl print "gui/$UID/$label" >/dev/null 2>&1; then
+        if [[ "$os_name" == "Darwin" ]]; then
+            service_check=(launchctl print "gui/$UID/$label")
+        else
+            service_check=(systemctl --user is-active "$unit.timer")
+        fi
+        if "${service_check[@]}" >/dev/null 2>&1; then
             printf 'Service: loaded\n'
         else
             printf 'Service: not loaded\n'

@@ -5,8 +5,9 @@ Reports are saved locally by date for quick review.
 
 ## Requirements
 
-- macOS
+- macOS or Linux
 - Claude Code CLI
+- On Linux, the service needs `systemctl --user` (a user D-Bus session); run `loginctl enable-linger $USER` for the timer to run while you are logged out
 
 ## Installation
 
@@ -16,11 +17,13 @@ Install the `peon-daily` command:
 ./install.sh
 ```
 
-Optionally install and load the LaunchAgent for a daily run at 08:00:
+Optionally install and load the service for a daily run at 08:00:
 
 ```sh
 ./install.sh --service
 ```
+
+The service is a launchd LaunchAgent on macOS and a systemd user timer on Linux.
 
 ## Quick start
 
