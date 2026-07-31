@@ -1,6 +1,6 @@
 # Peon Daily
 
-Peon Daily searches the last 24-48 hours of AI developments and writes a concise daily briefing.
+Peon Daily searches the last 24 hours of AI developments and writes a concise daily briefing.
 Reports are saved locally by date for quick review.
 
 ## Requirements

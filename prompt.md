@@ -1,4 +1,4 @@
-Research AI developments published or announced in the last 24-48 hours. Search the web and cover these categories:
+Research AI developments published or announced in the last 24 hours. Search the web and cover these categories:
 
 1. New applications & products
 2. Research breakthroughs
