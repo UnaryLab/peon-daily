@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
     <key>Label</key>
-    <string>com.diwu.peon-daily</string>
+    <string>com.unarylab.peon-daily</string>
     <key>ProgramArguments</key>
     <array>
         <string>__REPO__/run-daily.sh</string>

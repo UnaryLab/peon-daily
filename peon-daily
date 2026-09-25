@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-label="com.diwu.peon-daily"
+label="com.unarylab.peon-daily"
 unit="peon-daily"
 os_name="$(uname -s)"
 invoked_path="${BASH_SOURCE[0]}"

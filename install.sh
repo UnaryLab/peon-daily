@@ -2,7 +2,7 @@
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-label="com.diwu.peon-daily"
+label="com.unarylab.peon-daily"
 unit="peon-daily"
 install_service=false
 force=false

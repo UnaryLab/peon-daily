@@ -11,7 +11,7 @@ Every feature must work on both macOS and Linux.
 - Paths: no hardcoded `~/Library/...` outside macOS-only branches; Linux equivalents go under `~/.config/systemd/user/` or crontab.
 - New features start cross-platform; do not add a macOS-only code path without a matching Linux path.
 
-Known macOS-only spots to keep in mind when editing (each needs a Linux branch if touched): `install.sh` (`--service`, and it currently exits on non-Darwin), `peon-daily` (`status`, `uninstall` use `launchctl`), `com.diwu.peon-daily.plist.template`.
+Known macOS-only spots to keep in mind when editing (each needs a Linux branch if touched): `install.sh` (`--service`, and it currently exits on non-Darwin), `peon-daily` (`status`, `uninstall` use `launchctl`), `com.unarylab.peon-daily.plist.template`.
 
 ## Conventions
 
