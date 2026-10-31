@@ -35,6 +35,10 @@ peon-daily logs
 
 Reports are written to `reports/YYYY-MM-DD.md`.
 
+## API billing (optional)
+
+Create `api_key` in the repo root (gitignored): line 1 the Anthropic API key, line 2 the workspace ID (`wrkspc_...`, needed for organization-scoped keys). Each run then bills the API instead of the Claude subscription. If the file is missing or the key fails a preflight call, the run falls back to the subscription login; the log header shows which was used.
+
 ## Uninstall
 
 ```sh
